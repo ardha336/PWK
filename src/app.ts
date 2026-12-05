@@ -369,8 +369,7 @@ function closeHlModal(): void {
   document.body.style.overflow = "";
 }
 
-// Grid galeri beranda + halaman arsip (#highlight). Isi diisi paint().
-const hlHome = h("div", { class: "hl-grid" });
+// Grid galeri halaman arsip (#highlight). Isi diisi paint().
 const hlArsipList = h("div", { class: "hl-grid" });
 
 function paintHighlight(host: HTMLElement, items: Highlight[], arsip: boolean): void {
@@ -473,7 +472,7 @@ function adminPanel(): HTMLElement {
       if (err) { hlMsg.textContent = err; return; }
       hlMsg.textContent = hlEditId ? "Perubahan tersimpan." : "Dokumentasi baru tersimpan.";
       resetHlForm(iNama, iLomba, iCap, iTh, iFoto, iTayang, prev);
-      paintAdminList(); paintHighlightRoute(); paintHighlight(hlHome, HL, false);
+      paintAdminList(); paintHighlightRoute();
     });
   });
 
@@ -509,7 +508,7 @@ function paintAdminList(): void {
       if (err) { hlMsg.textContent = err; return; }
       await ambilHighlightAdmin();
       await ambilHighlight();
-      paintAdminList(); paintHighlightRoute(); paintHighlight(hlHome, HL, false);
+      paintAdminList(); paintHighlightRoute();
     });
     return h("div", { class: "hl-admin-row" },
       x.foto ? img(x.foto, "Foto " + x.lomba) : h("span", { class: "hl-thumb-fallback", "aria-hidden": "true" }, "🏆"),
@@ -616,8 +615,6 @@ const vBeranda = h("section", {},
   h("div", { class: "band" }),
   h("div", { class: "wrap" }, sech("Lomba pilihan", "Ajang nasional untuk mahasiswa.", "lomba", "Lihat semua lomba"), hl, sech("Beasiswa luar negeri", "Studi lanjut di luar negeri.", "beasiswa", "Lihat semua beasiswa"), hb,
     h("div", { class: "arcnote" }, h("p", {}, "Info yang tenggatnya sudah lewat otomatis ditandai ditutup dan dipindahkan ke arsip, jadi yang tampil di sini selalu yang masih bisa didaftar."), h("a", { href: "#arsip" }, "Buka arsip")),
-    sech("HIGHLIGHT — Prestasi lomba mahasiswa", "Dokumentasi kemenangan mahasiswa dan tim divisi ini di berbagai kompetisi.", "highlight", "Lihat Semua"),
-    hlHome,
     h("p", { class: "srcnote" }, DATA.filter(x => !x.dl).length + " dari " + DATA.length + " info belum punya tanggal resmi yang bisa diverifikasi, jadi statusnya tidak dihitung otomatis. Tanggalnya dicek manual dari situs penyelenggara.")));
 
 // Katalog + cek kelayakan
@@ -908,7 +905,6 @@ function paint(): void {
   if (view === "beranda") {
     fill(hl, DATA.filter(x => x.j === "Lomba" && isLive(x)).sort(byStatus).slice(0, 3), "");
     fill(hb, DATA.filter(x => x.j === "Beasiswa" && x.t === "Internasional" && isLive(x)).sort(byStatus).slice(0, 3), "");
-    paintHighlight(hlHome, HL, false);
   }
   else if (view === "arsip") paintArsip();
   else if (view === "highlight") paintHighlightRoute();
@@ -1034,7 +1030,6 @@ function init(): void {
   window.addEventListener("hashchange", route);
   void syncRemote();
   void ambilHighlight().then(() => {
-    paintHighlight(hlHome, HL, false);
     if (view === "highlight") paintHighlightRoute();
     if (view === "admin") paintAdminList();
   });
