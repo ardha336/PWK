@@ -35,6 +35,31 @@ Untuk menambah info baru cukup isi `nama`, `dl` (tenggat), dan untuk lomba `k` (
 
 Setiap entri ber-`j: "Lomba"` wajib punya `k`, yaitu `"Akademik"` atau `"Nonakademik"`:
 
+## HIGHLIGHT — galeri prestasi lomba
+
+Galeri dokumentasi dan arsip digital prestasi **perlombaan** mahasiswa divisi
+(hanya lomba; beasiswa tidak ditampilkan). Terdiri dari tiga bagian:
+
+1. **Section di beranda** — grid kartu (foto, nama, lomba, kategori, pencapaian,
+   tahun); klik kartu membuka modal foto besar + info lengkap; tombol
+   "Lihat Semua" menuju halaman `#highlight`.
+2. **Halaman `#highlight`** — arsip lengkap dengan filter kategori
+   (Akademik/Nonakademik).
+3. **Dashboard `#admin`** — kelola entri: token admin, form tambah/ubah
+   (unggah foto, checkbox tayang), daftar dengan tombol ubah/hapus.
+
+Data disimpan di tabel `pwk_highlight` (SQLite `node:sqlite`), foto sebagai
+data URL base64 (maks ±800 KB per foto). Galeri publik hanya menampilkan entri
+bertanda *tayang*; entri lain masih ada sebagai arsip dan muncul di dashboard.
+
+| Endpoint | Metode | Auth | Keterangan |
+|---|---|---|---|
+| `/api/highlight` | GET | – | entri tayang, urut tahun terbaru |
+| `/api/admin/highlight` | GET/POST/PUT/DELETE | Bearer `ADMIN_TOKEN` | kelola entri; `POST/PUT` body JSON `{nama,lomba,kat,capaian,tahun,foto?,tayang?}`, `DELETE ?id=` |
+
+Jika belum ada entri, beranda dan halaman arsip menampilkan empty state — tidak
+ada data prestasi palsu.
+
 - **Akademik** — kompetisi berbasis keilmuan, riset, atau karya tulis (PIMNAS, PKM, GEMASTIK, KDMI, IISE).
 - **Nonakademik** — kompetisi keterampilan, kewirausahaan, atau minat-bakat (KMI Expo, Hult Prize, Google Solution Challenge, Shell Eco-marathon).
 
