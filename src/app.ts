@@ -8,7 +8,7 @@ type Tingkat = "Kampus" | "Nasional" | "Internasional";
 // Kategori lomba. Akademik: keilmuan/riset/karya tulis. Nonakademik: keterampilan,
 // kewirausahaan, dan minat-bakat. Wajib diisi untuk setiap entri ber-jenis "Lomba".
 type Kat = "Akademik" | "Nonakademik";
-type Route = "beranda" | "cari" | "lomba" | "beasiswa" | "arsip";
+type Route = "beranda" | "cari" | "lomba" | "beasiswa" | "arsip" | "highlight" | "admin";
 type Verdict = "ok" | "cek" | "no";
 type Status = "buka" | "segera" | "belum" | "ditutup" | "tbd";
 interface StInfo { s: Status; n: number }
@@ -208,6 +208,8 @@ const ROUTES: Record<Route, [string, string]> = {
   lomba: ["Info lomba", "Lomba tingkat kampus, nasional, dan internasional."],
   beasiswa: ["Info beasiswa", "Beasiswa dalam dan luar negeri untuk S1 sampai S3."],
   arsip: ["Arsip", "Lomba dan beasiswa yang periode pendaftarannya sudah berakhir."],
+  highlight: ["Highlight prestasi", "Galeri dan arsip digital perjalanan prestasi lomba mahasiswa divisi ini."],
+  admin: ["Dashboard admin", "Kelola galeri HIGHLIGHT: tambah, ubah, hapus dokumentasi prestasi lomba."],
 };
 const isRoute = (s: string): s is Route => Object.prototype.hasOwnProperty.call(ROUTES, s);
 const BID: string[] = Array.from(new Set(DATA.map(x => x.b)));
@@ -223,7 +225,318 @@ let detail: Item | null = null;
 const YEAR0 = yearWib();
 const st: Filter = { q: "", jenis: new Set(), tingkat: new Set(), jenjang: new Set(), bidang: new Set(), status: new Set(), only: new Set(), year: YEAR0, month: 0 };
 const saved = new Set<string>(load("tiSaved", isStrArr, []));
+
+/* ================= HIGHLIGHT — galeri prestasi lomba ================= */
+
+// Entri galeri: hanya prestasi LOMBA (bukan beasiswa). Foto = data URL.
+type Highlight = {
+  id: number;
+  nama: string;      // nama mahasiswa atau tim
+  lomba: string;     // nama perlombaan
+  kat: "Akademik" | "Nonakademik";
+  capaian: string;   // Juara 1, Finalis, ...
+  tahun: number;
+  tayang?: boolean;  // false = disembunyikan dari galeri publik (arsip saja)
+  foto?: string;     // data URL image/*
+};
+
+const isHl = (v: unknown): v is Highlight => {
+  if (typeof v !== "object" || v === null) return false;
+  const x = v as Record<string, unknown>;
+  return typeof x.id === "number" && typeof x.nama === "string" &&
+    typeof x.lomba === "string" && (x.kat === "Akademik" || x.kat === "Nonakademik") &&
+    typeof x.capaian === "string" && typeof x.tahun === "number";
+};
+const isHlArr = (v: unknown): v is Highlight[] => Array.isArray(v) && v.every(isHl);
+
+// Cache galeri di localStorage supaya beranda tetap memuat walau API mati.
+const HL: Highlight[] = load("tiHighlight", isHlArr, []);
+
+// Token admin disimpan di sessionStorage: cukup untuk satu tab kerja.
+let hlToken = sessionStorage.getItem("hlToken") || "";
+
+// Konflik edit: id entri yang sedang dibuka form-nya, null = form tambah.
+let hlEditId: number | null = null;
+
+const ambilHighlight = async (): Promise<void> => {
+  try {
+    const r = await fetch("/api/highlight");
+    if (!r.ok) return;
+    const j: unknown = await r.json();
+    const items = (j as { items?: unknown }).items;
+    if (!isHlArr(items)) return;
+    HL.length = 0;
+    HL.push(...items);
+    save("tiHighlight", HL);
+  } catch { /* offline: pakai cache */ }
+};
+
+// Kirim entri ke API admin (tambah/update). Balik pesan error bila gagal.
+const simpanHighlight = async (b: Record<string, unknown>): Promise<string | null> => {
+  try {
+    const r = await fetch("/api/admin/highlight", {
+      method: hlEditId ? "PUT" : "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + hlToken },
+      body: JSON.stringify(hlEditId ? { ...b, id: hlEditId } : b),
+    });
+    const j: unknown = await r.json().catch(() => ({}));
+    if (!r.ok) return (j as { error?: string }).error || "gagal menyimpan (cek token admin)";
+    const it = j as Highlight;
+    const i = HL.findIndex((x) => x.id === it.id);
+    if (i >= 0) HL[i] = it; else HL.unshift(it);
+    save("tiHighlight", HL);
+    return null;
+  } catch { return "tidak bisa terhubung ke server"; }
+};
+
+// Hapus entri; balik pesan error bila gagal.
+const hapusHighlight = async (id: number): Promise<string | null> => {
+  try {
+    const r = await fetch("/api/admin/highlight?id=" + id, {
+      method: "DELETE",
+      headers: { authorization: "Bearer " + hlToken },
+    });
+    if (!r.ok) {
+      const j: unknown = await r.json().catch(() => ({}));
+      return (j as { error?: string }).error || "gagal menghapus";
+    }
+    const i = HL.findIndex((x) => x.id === id);
+    if (i >= 0) { HL.splice(i, 1); save("tiHighlight", HL); }
+    return null;
+  } catch { return "tidak bisa terhubung ke server"; }
+};
+
+// Daftar lengkap untuk admin (termasuk yang belum tayang), tidak masuk cache.
+const HLA: Highlight[] = [];
+const ambilHighlightAdmin = async (): Promise<void> => {
+  HLA.length = 0;
+  try {
+    const r = await fetch("/api/admin/highlight", { headers: { authorization: "Bearer " + hlToken } });
+    if (!r.ok) return;
+    const j: unknown = await r.json();
+    const items = (j as { items?: unknown }).items;
+    if (isHlArr(items)) HLA.push(...items);
+  } catch { /* offline: daftar kosong */ }
+};
 const sd: Student = { status: "S1", sem: "", ipk: "", kerja: "0", biaya: false, tujuan: "Semua" };
+
+/* ---------- galeri HIGHLIGHT: kartu, modal, halaman, admin ---------- */
+
+// Teks kategori singkat untuk badge kartu.
+const hlKatTag = (x: Highlight): HTMLElement =>
+  h("span", { class: "tag kat " + (x.kat === "Akademik" ? "ak" : "nak") }, x.kat);
+
+// Kartu galeri: foto sebagai elemen utama, klik membuka modal.
+function hlCard(x: Highlight): HTMLElement {
+  const c = h("button", { class: "hl-card", type: "button", "aria-label": "Lihat detail: " + x.nama },
+    h("figure", { class: "hl-foto" },
+      x.foto ? img(x.foto, "Dokumentasi " + x.lomba + " — " + x.nama)
+        : h("span", { class: "hl-foto-fallback", "aria-hidden": "true" }, "🏆"),
+      h("span", { class: "hl-capaian" }, x.capaian)),
+    h("div", { class: "hl-bd" },
+      h("div", { class: "tags" }, hlKatTag(x), h("span", { class: "tag" }, String(x.tahun))),
+      h("h3", {}, x.lomba),
+      h("p", { class: "hl-nama" }, x.nama)));
+  c.addEventListener("click", () => openHlModal(x));
+  return c;
+}
+
+// Modal dokumentasi: foto besar + info lengkap prestasi.
+const hlModal = h("div", { class: "hl-modal", hidden: "", role: "dialog", "aria-modal": "true", "aria-label": "Detail prestasi" });
+hlModal.addEventListener("click", (e) => { if (e.target === hlModal) closeHlModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !hlModal.hidden) closeHlModal(); });
+function openHlModal(x: Highlight): void {
+  const isi = h("div", { class: "hl-modal-in" },
+    h("button", { class: "hl-close", type: "button", "aria-label": "Tutup" }, "\u00d7"),
+    h("figure", { class: "hl-modal-foto" },
+      x.foto ? img(x.foto, "Dokumentasi " + x.lomba + " — " + x.nama)
+        : h("div", { class: "hl-foto-fallback big", "aria-hidden": "true" }, "🏆")),
+    h("div", { class: "hl-modal-bd" },
+      h("div", { class: "tags" },
+        h("span", { class: "hl-capaian pill-cap" }, x.capaian), hlKatTag(x), h("span", { class: "tag" }, "Tahun " + x.tahun)),
+      h("h3", {}, x.lomba),
+      h("p", { class: "hl-nama" }, x.nama),
+      h("p", { class: "hl-desc" }, x.nama + " berhasil meraih " + x.capaian.toLowerCase() +
+        " dalam " + x.lomba + " (" + x.kat.toLowerCase() + ") pada tahun " + x.tahun + ".")),
+    h("p", { class: "hl-credit" }, "Dokumentasi prestasi mahasiswa Divisi " + DIV));
+  (isi.querySelector(".hl-close") as HTMLButtonElement).addEventListener("click", closeHlModal);
+  hlModal.replaceChildren(isi);
+  hlModal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeHlModal(): void {
+  hlModal.hidden = true;
+  document.body.style.overflow = "";
+}
+
+// Grid galeri beranda + halaman arsip (#highlight). Isi diisi paint().
+const hlHome = h("div", { class: "hl-grid" });
+const hlArsipList = h("div", { class: "hl-grid" });
+
+function paintHighlight(host: HTMLElement, items: Highlight[], arsip: boolean): void {
+  if (!items.length) {
+    host.replaceChildren(h("div", { class: "hl-empty" },
+      h("span", { class: "hl-empty-ico", "aria-hidden": "true" }, "🏆"),
+      h("h3", {}, arsip ? "Arsip prestasi masih kosong" : "Belum ada dokumentasi prestasi"),
+      h("p", {}, arsip
+        ? "Seluruh dokumentasi prestasi lomba mahasiswa akan tampil di sini."
+        : "Dokumentasi prestasi lomba mahasiswa akan muncul di sini setelah ditambahkan pengurus divisi."),
+      arsip ? null : h("a", { class: "btn", href: "#admin" }, "Buka dashboard admin")));
+    return;
+  }
+  // Filter kategori dari chips (arsip) — untuk beranda tampil semua.
+  host.replaceChildren(...items.map(x => hlCard(x)));
+}
+
+// Chips kategori untuk halaman arsip highlight.
+const hlArcKat = new Set<string>();
+const hlChips = h("div", { class: "chips" });
+function hlChipRow(): void {
+  hlChips.replaceChildren(...(["Akademik", "Nonakademik"].map(k => {
+    const b = h("button", { class: "chip", type: "button", "aria-pressed": String(hlArcKat.has(k)) }, k);
+    b.addEventListener("click", () => { if (hlArcKat.has(k)) hlArcKat.delete(k); else hlArcKat.add(k); paintHighlightRoute(); });
+    return b;
+  })));
+}
+function paintHighlightRoute(): void {
+  hlChipRow();
+  const rows = HL.filter(x => hlArcKat.size === 0 || hlArcKat.has(x.kat));
+  paintHighlight(hlArsipList, rows, true);
+  const cnt = document.getElementById("hlCount");
+  if (cnt) cnt.textContent = rows.length + " dari " + HL.length + " dokumentasi";
+}
+
+/* ---------- dashboard admin galeri HIGHLIGHT ---------- */
+
+// State form admin.
+const hlForm = h("form", { class: "hl-form", novalidate: "" });
+const hlMsg = h("p", { class: "hl-msg", role: "status" });
+const hlAdminList = h("div", { class: "hl-grid admin" });
+let hlBusy = false;
+
+// Baca foto terpilih jadi data URL (maks 600 KB setelah encode).
+function bacaFoto(f: HTMLInputElement, cb: (dataUrl: string | null) => void): void {
+  const file = f.files?.[0];
+  if (!file) { cb(null); return; }
+  const rd = new FileReader();
+  rd.onload = () => cb(typeof rd.result === "string" ? rd.result : null);
+  rd.onerror = () => cb(null);
+  rd.readAsDataURL(file);
+}
+
+// Seluruh panel admin: token, form, daftar entri.
+function adminPanel(): HTMLElement {
+  const iTok = input("hlTok", { type: "password", placeholder: "ADMIN_TOKEN" });
+  iTok.value = hlToken;
+  iTok.addEventListener("change", () => { hlToken = iTok.value.trim(); sessionStorage.setItem("hlToken", hlToken); });
+
+  const iNama = input("hlNama", { type: "text", placeholder: "Nama mahasiswa / tim" });
+  const iLomba = input("hlLomba", { type: "text", placeholder: "Nama perlombaan" });
+  const iKat = h("select", { class: "input", id: "hlKat" },
+    h("option", { value: "Akademik" }, "Akademik"),
+    h("option", { value: "Nonakademik" }, "Nonakademik")) as HTMLSelectElement;
+  const iCap = input("hlCap", { type: "text", placeholder: "Juara 1 / Finalis / ..." });
+  const iTh = input("hlTh", { type: "number", min: "2000", max: String(new Date().getFullYear() + 1), placeholder: String(new Date().getFullYear()) });
+  const iFoto = input("hlFoto", { type: "file", accept: "image/*" }) as HTMLInputElement;
+  const iTayang = input("hlTayang", { type: "checkbox" }) as HTMLInputElement;
+  iTayang.checked = true;
+
+  // Pratinjau foto sebelum disimpan.
+  const prev = h("img", { class: "hl-prev", alt: "Pratinjau foto dokumentasi", hidden: "" }) as HTMLImageElement;
+  iFoto.addEventListener("change", () => bacaFoto(iFoto, (d) => {
+    if (d) { prev.src = d; prev.hidden = false; } else prev.hidden = true;
+  }));
+
+  const btn = h("button", { class: "go", type: "submit" }, "Simpan");
+  hlForm.replaceChildren(
+    h("h3", {}, "Tambah dokumentasi prestasi"),
+    field("Nama mahasiswa / tim", iNama), field("Nama perlombaan", iLomba),
+    h("div", { class: "row2" }, field("Kategori", iKat), field("Pencapaian", iCap)),
+    h("div", { class: "row2" }, field("Tahun", iTh), field("Foto dokumentasi", iFoto)),
+    field("Tayang di galeri publik", iTayang), prev, btn, hlMsg);
+  hlForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (hlBusy) return;
+    hlMsg.textContent = "";
+    if (!hlToken) { hlMsg.textContent = "Isi token admin dulu."; return; }
+    const b: Record<string, unknown> = {
+      nama: iNama.value.trim(), lomba: iLomba.value.trim(),
+      kat: iKat.value, capaian: iCap.value.trim(),
+      tahun: Number(iTh.value) || 0, tayang: iTayang.checked,
+    };
+    hlBusy = true; btn.disabled = true;
+    await bacaFoto(iFoto, async (d) => {
+      if (d) b.foto = d;
+      else if (hlEditId && !iFoto.files?.length) b.foto = HL.find(x => x.id === hlEditId)?.foto ?? HLA.find(x => x.id === hlEditId)?.foto ?? null;
+      const err = await simpanHighlight(b);
+      hlBusy = false; btn.disabled = false;
+      if (err) { hlMsg.textContent = err; return; }
+      hlMsg.textContent = hlEditId ? "Perubahan tersimpan." : "Dokumentasi baru tersimpan.";
+      resetHlForm(iNama, iLomba, iCap, iTh, iFoto, iTayang, prev);
+      paintAdminList(); paintHighlightRoute(); paintHighlight(hlHome, HL, false);
+    });
+  });
+
+  return h("div", { class: "hl-admin" },
+    h("div", { class: "hl-tokbox" }, field("Token admin (ADMIN_TOKEN server)", iTok),
+      h("p", { class: "hl-note" }, "Token sama dengan ADMIN_TOKEN di berkas env server; disimpan di sessionStorage tab ini saja.")),
+    hlForm,
+    h("h3", { class: "hl-listhead" }, "Daftar dokumentasi"),
+    hlAdminList);
+}
+
+function resetHlForm(iNama: HTMLInputElement, iLomba: HTMLInputElement, iCap: HTMLInputElement, iTh: HTMLInputElement, iFoto: HTMLInputElement, iTayang: HTMLInputElement, prev: HTMLImageElement): void {
+  iNama.value = ""; iLomba.value = ""; iCap.value = ""; iTh.value = "";
+  iFoto.value = ""; iTayang.checked = true; prev.hidden = true; prev.removeAttribute("src");
+  hlEditId = null;
+  const h3 = hlForm.querySelector("h3"); if (h3) h3.textContent = "Tambah dokumentasi prestasi";
+}
+
+// Daftar entri versi admin: punya tombol ubah, tayang/arsipkan, hapus.
+function paintAdminList(): void {
+  if (!HLA.length && !HL.length) {
+    hlAdminList.replaceChildren(h("div", { class: "empty" }, "Belum ada dokumentasi. Tambahkan lewat formulir di atas."));
+    return;
+  }
+  const rows = (HLA.length ? HLA : HL);
+  hlAdminList.replaceChildren(...rows.map(x => {
+    const bEdit = h("button", { class: "btn", type: "button" }, "Ubah");
+    const bDel = h("button", { class: "btn", type: "button" }, "Hapus");
+    bEdit.addEventListener("click", () => isiFormDariEntri(x));
+    bDel.addEventListener("click", async () => {
+      if (!confirm("Hapus dokumentasi " + x.nama + " — " + x.lomba + "?")) return;
+      const err = await hapusHighlight(x.id);
+      if (err) { hlMsg.textContent = err; return; }
+      await ambilHighlightAdmin();
+      await ambilHighlight();
+      paintAdminList(); paintHighlightRoute(); paintHighlight(hlHome, HL, false);
+    });
+    return h("div", { class: "hl-admin-row" },
+      x.foto ? img(x.foto, "Foto " + x.lomba) : h("span", { class: "hl-thumb-fallback", "aria-hidden": "true" }, "🏆"),
+      h("div", { class: "hl-admin-info" },
+        h("b", {}, x.lomba), h("span", {}, x.nama + " \u00b7 " + x.capaian + " \u00b7 " + x.tahun),
+        h("span", {}, x.kat + (x.foto ? "" : " \u00b7 tanpa foto"))),
+      h("div", { class: "acts" }, bEdit, bDel));
+  }));
+}
+
+// Isi form dengan entri yang akan diubah; foto lama tetap dipakai bila tidak diganti.
+function isiFormDariEntri(x: Highlight): void {
+  hlEditId = x.id;
+  (document.getElementById("hlNama") as HTMLInputElement).value = x.nama;
+  (document.getElementById("hlLomba") as HTMLInputElement).value = x.lomba;
+  (document.getElementById("hlKat") as HTMLSelectElement).value = x.kat;
+  (document.getElementById("hlCap") as HTMLInputElement).value = x.capaian;
+  (document.getElementById("hlTh") as HTMLInputElement).value = String(x.tahun);
+  const iFoto = document.getElementById("hlFoto") as HTMLInputElement;
+  iFoto.value = "";
+  const iTayang = document.getElementById("hlTayang") as HTMLInputElement;
+  iTayang.checked = x.tayang !== false;
+  const prev = hlForm.querySelector(".hl-prev") as HTMLImageElement;
+  if (x.foto) { prev.src = x.foto; prev.hidden = false; } else prev.hidden = true;
+  const h3 = hlForm.querySelector("h3"); if (h3) h3.textContent = "Ubah dokumentasi #" + x.id;
+  hlForm.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 /* ---------- komponen ---------- */
 // Tombol pendaftaran hanya aktif selama periode belum lewat. Untuk info yang
@@ -273,11 +586,11 @@ function chipRow(host: HTMLElement, values: string[], onPick: (v: string) => voi
 const mark = (host: HTMLElement, on: (v: string) => boolean): void => host.querySelectorAll<HTMLButtonElement>(".chip").forEach(c => c.setAttribute("aria-pressed", String(on(c.dataset.v ?? ""))));
 const group = (label: string, body: Node, extra: Record<string, string> = {}): HTMLElement => h("div", { class: "fg", ...extra }, h("span", { class: "fl" }, label), body);
 function input(id: string, attrs: Record<string, string> = {}): HTMLInputElement { return h("input", { id, class: "input", ...attrs }); }
-const field = (label: string, i: HTMLInputElement): HTMLElement => h("div", { class: "field" }, h("label", { for: i.id }, label), i);
+const field = (label: string, i: HTMLInputElement | HTMLSelectElement): HTMLElement => h("div", { class: "field" }, h("label", { for: i.id }, label), i);
 
 /* ---------- kerangka tampilan ---------- */
-const SHORT: Record<Route, string> = { beranda: "Beranda", cari: "Cari", lomba: "Lomba", beasiswa: "Beasiswa", arsip: "Arsip" };
-const navLinks = ([["beranda", "Beranda"], ["cari", "Cari"], ["lomba", "Info Lomba"], ["beasiswa", "Info Beasiswa"], ["arsip", "Arsip"]] as [Route, string][]).map(([r, l]) =>
+const SHORT: Record<Route, string> = { beranda: "Beranda", cari: "Cari", lomba: "Lomba", beasiswa: "Beasiswa", arsip: "Arsip", highlight: "Prestasi", admin: "Admin" };
+const navLinks = ([["beranda", "Beranda"], ["cari", "Cari"], ["lomba", "Info Lomba"], ["beasiswa", "Info Beasiswa"], ["highlight", "Highlight"], ["arsip", "Arsip"]] as [Route, string][]).map(([r, l]) =>
   h("a", { href: "#" + r, "aria-label": l }, h("span", { class: "lg", "aria-hidden": "true" }, l), h("span", { class: "sh", "aria-hidden": "true" }, SHORT[r])));
 const nav = h("nav", { class: "nav", "aria-label": "Menu utama" }, h("div", { class: "wrap nav-in" },
   h("a", { class: "brand", href: "#beranda", "aria-label": "Lomba & Beasiswa TI, Divisi " + DIV + ", HMTI FT-UMB" },
@@ -303,6 +616,8 @@ const vBeranda = h("section", {},
   h("div", { class: "band" }),
   h("div", { class: "wrap" }, sech("Lomba pilihan", "Ajang nasional untuk mahasiswa.", "lomba", "Lihat semua lomba"), hl, sech("Beasiswa luar negeri", "Studi lanjut di luar negeri.", "beasiswa", "Lihat semua beasiswa"), hb,
     h("div", { class: "arcnote" }, h("p", {}, "Info yang tenggatnya sudah lewat otomatis ditandai ditutup dan dipindahkan ke arsip, jadi yang tampil di sini selalu yang masih bisa didaftar."), h("a", { href: "#arsip" }, "Buka arsip")),
+    sech("HIGHLIGHT — Prestasi lomba mahasiswa", "Dokumentasi kemenangan mahasiswa dan tim divisi ini di berbagai kompetisi.", "highlight", "Lihat Semua"),
+    hlHome,
     h("p", { class: "srcnote" }, DATA.filter(x => !x.dl).length + " dari " + DATA.length + " info belum punya tanggal resmi yang bisa diverifikasi, jadi statusnya tidak dihitung otomatis. Tanggalnya dicek manual dari situs penyelenggara.")));
 
 // Katalog + cek kelayakan
@@ -391,6 +706,21 @@ const vArsip = h("section", {},
     h("p", { class: "alert" }, "Arsip terisi otomatis dari tanggal tenggat (WIB), tanpa perlu ubah status manual. Tombol pendaftaran dinonaktifkan karena periodenya sudah berakhir. Info yang belum punya tanggal resmi tidak masuk arsip."),
     h("div", { class: "arcbar" }, h("span", { class: "fl" }, "Jenis"), arcChips, arcCount),
     arcList),
+  h("div", { class: "band" }));
+
+// Halaman khusus arsip dokumentasi prestasi (#highlight), tombol "Lihat Semua".
+const vHighlight = h("section", {},
+  h("div", { class: "phead" }, h("div", { class: "wrap" }, h("h1", {}, ROUTES.highlight[0]), h("p", {}, ROUTES.highlight[1]))),
+  h("div", { class: "wrap" },
+    h("p", { class: "alert" }, "Arsip seluruh dokumentasi prestasi lomba mahasiswa Divisi " + DIV + ", akademik maupun nonakademik. Klik kartu untuk melihat dokumentasi lebih besar."),
+    h("div", { class: "arcbar" }, h("span", { class: "fl" }, "Kategori"), hlChips, h("span", { class: "dt", id: "hlCount" })),
+    hlArsipList),
+  h("div", { class: "band" }));
+
+// Dashboard admin galeri HIGHLIGHT: kelola dokumentasi prestasi lomba.
+const vAdmin = h("section", {},
+  h("div", { class: "phead" }, h("div", { class: "wrap" }, h("h1", {}, ROUTES.admin[0]), h("p", {}, ROUTES.admin[1]))),
+  h("div", { class: "wrap" }, adminPanel()),
   h("div", { class: "band" }));
 
 // Detail item: #item/<slug>. Satu halaman per info, bisa dibagikan lewat tautan.
@@ -578,8 +908,11 @@ function paint(): void {
   if (view === "beranda") {
     fill(hl, DATA.filter(x => x.j === "Lomba" && isLive(x)).sort(byStatus).slice(0, 3), "");
     fill(hb, DATA.filter(x => x.j === "Beasiswa" && x.t === "Internasional" && isLive(x)).sort(byStatus).slice(0, 3), "");
+    paintHighlight(hlHome, HL, false);
   }
   else if (view === "arsip") paintArsip();
+  else if (view === "highlight") paintHighlightRoute();
+  else if (view === "admin") { paintAdminList(); }
   else paintCat();
 }
 function route(): void {
@@ -590,8 +923,13 @@ function route(): void {
   vDetail.hidden = !detail;
   vBeranda.hidden = !!detail || view !== "beranda"; vArsip.hidden = !!detail || view !== "arsip";
   vCat.hidden = !!detail || view === "beranda" || view === "arsip";
+  const vAdmin = document.getElementById("vAdmin");
+  if (vAdmin) vAdmin.hidden = view !== "admin";
+  const vHighlight = document.getElementById("vHighlight");
+  if (vHighlight) vHighlight.hidden = view !== "highlight";
   ptitle.textContent = ROUTES[view][0]; pdesc.textContent = ROUTES[view][1];
   if (view === "cari") { eSem.value = sd.sem; eIpk.value = sd.ipk; eKerja.value = sd.kerja; }
+  if (view === "admin") void ambilHighlightAdmin().then(() => paintAdminList());
   window.scrollTo(0, 0); paint();
 }
 
@@ -697,7 +1035,12 @@ function init(): void {
   hs.addEventListener("submit", e => { e.preventDefault(); st.q = hq.value.trim().slice(0, 100); q.value = st.q; mode = "biasa"; if (location.hash === "#cari") route(); else location.hash = "#cari"; });
   window.addEventListener("hashchange", route);
   void syncRemote();
-  document.getElementById("app")!.replaceChildren(nav, h("main", {}, vBeranda, vCat, vArsip, vDetail), foot);
+  void ambilHighlight().then(() => {
+    paintHighlight(hlHome, HL, false);
+    if (view === "highlight") paintHighlightRoute();
+    if (view === "admin") paintAdminList();
+  });
+  document.getElementById("app")!.replaceChildren(nav, h("main", {}, vBeranda, vCat, vArsip, vHighlight, vAdmin, vDetail), hlModal, foot);
   route();
 
   // Status mengikuti jam sebenarnya: dicek ulang tiap menit dan saat tab aktif

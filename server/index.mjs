@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { CFG, ROOT } from "./config.mjs";
 import {
   listKatalog, getItem, listDrafts, setStatus, counts, lastRun, saveLaporan, countLaporan,
-  seedIfEmpty, stateGet,
+  seedIfEmpty, stateGet, listHighlight, getHighlight, addHighlight, updateHighlight, deleteHighlight,
 } from "./db.mjs";
 import { runPipeline, addManual, isLocked } from "./lib/pipeline.mjs";
 import { loadSources } from "./lib/sources.mjs";
@@ -63,6 +63,32 @@ function readBody(req, limit = 32 * 1024) {
     req.on("error", reject);
   });
 }
+
+/* ---------- validasi galeri HIGHLIGHT ---------- */
+
+// Wajib diisi; kategori hanya dua pilihan; tahun masuk akal.
+function cekHighlight(b = {}) {
+  const t = (v) => (typeof v === "string" ? v.trim() : "");
+  if (!t(b.nama)) return "nama mahasiswa/tim wajib diisi";
+  if (!t(b.lomba)) return "nama perlombaan wajib diisi";
+  if (b.kat !== "Akademik" && b.kat !== "Nonakademik") return "kategori wajib Akademik atau Nonakademik";
+  if (!t(b.capaian)) return "pencapaian wajib diisi (mis. Juara 1)";
+  const y = Number(b.tahun);
+  if (!Number.isInteger(y) || y < 2000 || y > new Date().getFullYear() + 1) return "tahun tidak masuk akal";
+  return null;
+}
+
+// Foto hanya diterima sebagai data URL image/*, maksimal ~600 KB setelah
+// di-encode supaya tabel dan payload /api/highlight tidak membengkak.
+// null berarti admin sengaja menghapus foto yang lama.
+function normalisasiFoto(foto) {
+  if (foto === null) return null;
+  if (foto === undefined || foto === "") return undefined;
+  if (typeof foto !== "string" || !foto.startsWith("data:image/")) return undefined;
+  if (foto.length > 800_000) return undefined;
+  return foto;
+}
+
 
 function serveStatic(req, res, urlPath) {
   const root = CFG.staticDir;
@@ -144,6 +170,47 @@ const server = http.createServer(async (req, res) => {
       const run = runPipeline({ trigger: "admin" }).catch(() => {});
       void run;
       return json(res, 202, { accepted: true });
+    }
+
+    /* ---------- galeri HIGHLIGHT (prestasi lomba) ---------- */
+    // Galeri publik: hanya entri tayang, tanpa auth.
+    if (p === "/api/highlight" && method === "GET") {
+      return json(res, 200, { updated: new Date().toISOString(), items: listHighlight() });
+    }
+
+    if (p === "/api/admin/highlight" && method === "GET") {
+      if (!a.admin) return json(res, 401, { error: "unauthorized" });
+      return json(res, 200, { items: listHighlight({ semua: true }) });
+    }
+
+    if (p === "/api/admin/highlight" && method === "POST") {
+      if (!a.admin) return json(res, 401, { error: "unauthorized" });
+      const b = await readBody(req, 2 * 1024 * 1024);
+      const cek = cekHighlight(b);
+      if (cek) return json(res, 400, { error: cek });
+      const item = addHighlight({ ...b, foto: normalisasiFoto(b.foto) });
+      return json(res, 201, item);
+    }
+
+    if (p === "/api/admin/highlight" && method === "PUT") {
+      if (!a.admin) return json(res, 401, { error: "unauthorized" });
+      const b = await readBody(req, 2 * 1024 * 1024);
+      const id = Number(b.id);
+      if (!Number.isInteger(id) || id < 1) return json(res, 400, { error: "id wajib angka" });
+      const cek = cekHighlight(b);
+      if (cek) return json(res, 400, { error: cek });
+      const item = updateHighlight(id, { ...b, foto: normalisasiFoto(b.foto) });
+      if (!item) return json(res, 404, { error: "tidak ada entri dengan id itu" });
+      return json(res, 200, item);
+    }
+
+    if (p === "/api/admin/highlight" && method === "DELETE") {
+      if (!a.admin) return json(res, 401, { error: "unauthorized" });
+      const id = Number(new URL(req.url, "http://x").searchParams.get("id"));
+      if (!Number.isInteger(id) || id < 1) return json(res, 400, { error: "id wajib angka" });
+      const ok = deleteHighlight(id);
+      if (!ok) return json(res, 404, { error: "tidak ada entri dengan id itu" });
+      return json(res, 200, { deleted: id });
     }
 
     if (p === "/api/laporan" && method === "POST") {

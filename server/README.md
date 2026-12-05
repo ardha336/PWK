@@ -42,6 +42,11 @@ STEP_BUDGET_MS=210000
 | `/api/cron/status` | GET | Bearer | status run, jumlah item, error terakhir |
 | `/api/admin/review` | GET/POST | Bearer `ADMIN_TOKEN` | antrean `draft`; `{"slug":..,"action":"approve"\|"reject"}` |
 | `/api/admin/refresh` | POST | Bearer `ADMIN_TOKEN` | `{"url":..}` untuk poster IG/Drive, atau tanpa body untuk memicu run |
+| `/api/highlight` | GET | – | galeri prestasi lomba tayang (urut tahun terbaru) |
+| `/api/admin/highlight` | GET | Bearer `ADMIN_TOKEN` | seluruh entri galeri, termasuk yang disembunyikan |
+| `/api/admin/highlight` | POST | Bearer `ADMIN_TOKEN` | `{"nama","lomba","kat":"Akademik"\|"Nonakademik","capaian","tahun","foto"?}`; `foto` = data URL image/* ≤800 KB |
+| `/api/admin/highlight` | PUT | Bearer `ADMIN_TOKEN` | edit entri `{"id", ...}`; field kosong mempertahankan nilai lama |
+| `/api/admin/highlight` | DELETE | Bearer `ADMIN_TOKEN` | `?id=` hapus entri |
 | `/api/laporan` | POST | – | `{"slug":..,"pesan":..}`, batas 5/jam per IP |
 
 Pemicu dari cron-job.org: satu job, `POST https://hmti-mercubuana.web.id/api/cron/discover`, header `Authorization: Bearer <CRON_SECRET>`, jadwal tiap 5 menit. Endpoint menjawab di bawah 1 detik, jadi batas 30 detik cron-job.org tidak pernah tersentuh; kerja berjalan di latar dan dikunci supaya tidak ada dua run bersamaan.

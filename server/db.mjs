@@ -69,12 +69,31 @@ CREATE TABLE IF NOT EXISTS pwk_state (
   v TEXT,
   at TEXT
 );
+
+/* Galeri HIGHLIGHT: arsip prestasi lomba mahasiswa. Foto disimpan sebagai
+   data URL base64 supaya tidak perlu folder upload dan tetap ikut saat
+   database dibackup sebagai satu file. */
+CREATE TABLE IF NOT EXISTS pwk_highlight (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama TEXT NOT NULL,
+  lomba TEXT NOT NULL,
+  kat TEXT NOT NULL DEFAULT 'Akademik',
+  capaian TEXT NOT NULL,
+  tahun INTEGER NOT NULL,
+  foto TEXT,
+  tayang INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_highlight_tahun ON pwk_highlight (tahun DESC, id DESC);
 `);
 
 const now = () => new Date().toISOString();
 
 try { db.exec("ALTER TABLE pwk_pages ADD COLUMN extracted_hash TEXT;"); } catch {}
-try { db.exec("ALTER TABLE pwk_pages ADD COLUMN tier TEXT;"); } catch {}
+try { db.exec("ALTER TABLE pwk_pages ADD COLUMN tier TEXT;") } catch {}
+// migrasi untuk DB yang dibuat sebelum kolom tayang ada
+try { db.exec("ALTER TABLE pwk_highlight ADD COLUMN tayang INTEGER NOT NULL DEFAULT 1;"); } catch {}
 
 export function seedIfEmpty() {
   const n = db.prepare("SELECT COUNT(*) n FROM pwk_katalog").get().n;
@@ -202,6 +221,57 @@ export function expireOld() {
     if (dl && Date.parse(dl) < Date.now()) { setStatus(r.slug, "expired"); n++; }
   }
   return n;
+}
+
+/* ---------- galeri HIGHLIGHT (prestasi lomba) ---------- */
+
+// Baris DB → JSON. tayang ikut dikirim untuk panel admin.
+const highlightRow = (r) => ({
+  id: r.id,
+  nama: r.nama,
+  lomba: r.lomba,
+  kat: r.kat,
+  capaian: r.capaian,
+  tahun: r.tahun,
+  tayang: !!r.tayang,
+  foto: r.foto || undefined,
+  created_at: r.created_at,
+  updated_at: r.updated_at,
+});
+
+// Galeri publik: hanya yang ditandai tayang, urut tahun terbaru.
+export function listHighlight({ semua = false } = {}) {
+  const rows = semua
+    ? db.prepare("SELECT * FROM pwk_highlight ORDER BY tahun DESC, id DESC").all()
+    : db.prepare("SELECT * FROM pwk_highlight WHERE tayang = 1 ORDER BY tahun DESC, id DESC").all();
+  return rows.map(highlightRow);
+}
+
+export function getHighlight(id) {
+  const r = db.prepare("SELECT * FROM pwk_highlight WHERE id = ?").get(id);
+  return r ? highlightRow(r) : null;
+}
+
+export function addHighlight({ nama, lomba, kat, capaian, tahun, foto }) {
+  const r = db.prepare(
+    "INSERT INTO pwk_highlight (nama, lomba, kat, capaian, tahun, foto, tayang, created_at, updated_at) VALUES (?,?,?,?,?,?,1,?,?)"
+  ).run(nama, lomba, kat, capaian, tahun, foto || null, now(), now());
+  return getHighlight(Number(r.lastInsertRowid));
+}
+
+export function updateHighlight(id, { nama, lomba, kat, capaian, tahun, foto, tayang }) {
+  const cur = db.prepare("SELECT foto, tayang FROM pwk_highlight WHERE id = ?").get(id);
+  if (!cur) return null;
+  db.prepare(
+    "UPDATE pwk_highlight SET nama=?, lomba=?, kat=?, capaian=?, tahun=?, foto=?, tayang=?, updated_at=? WHERE id=?"
+  ).run(nama, lomba, kat, capaian, tahun, foto !== undefined ? foto : cur.foto,
+    tayang === undefined ? cur.tayang : (tayang ? 1 : 0), now(), id);
+  return getHighlight(id);
+}
+
+export function deleteHighlight(id) {
+  const r = db.prepare("DELETE FROM pwk_highlight WHERE id = ?").run(id);
+  return Number(r.changes) > 0;
 }
 
 /* ---------- halaman & kandidat ---------- */

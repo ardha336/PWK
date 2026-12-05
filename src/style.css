@@ -1136,3 +1136,159 @@ footer { background: linear-gradient(135deg, var(--navy-deep), var(--navy)); }
   .mtabs > * { scroll-snap-align: start; }
   .mtabs button, .mtabs .tab, .mtabs a { padding: 6px 9px; font-size: 0.64rem; }
 }
+
+/* ==========================================================================
+   HIGHLIGHT — galeri dokumentasi prestasi lomba mahasiswa
+   Identitas warna: gradasi biru navy + putih + biru muda.
+   ========================================================================== */
+.hl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+}
+.hl-card {
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--navy);
+  border-radius: var(--r);
+  background: var(--surface);
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.22s cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.hl-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--navy) 45%, var(--line)); }
+.hl-card:hover .hl-foto img { transform: scale(1.05); }
+.hl-foto {
+  margin: 0;
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(135deg, var(--navy-deep), var(--navy) 62%, #2d6ccf);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.hl-foto img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; display: block; }
+.hl-foto-fallback { font-size: 2.6rem; opacity: 0.85; }
+.hl-foto-fallback.big { font-size: 5rem; }
+.hl-capaian {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--navy-deep);
+  background: var(--gold);
+  padding: 4px 10px;
+  border-radius: var(--pill);
+  box-shadow: 0 4px 14px -6px rgba(17, 24, 39, 0.55);
+}
+.hl-bd { display: flex; flex-direction: column; gap: 7px; padding: 14px 15px 15px; }
+.hl-bd h3 { margin: 0; font-size: 0.98rem; line-height: 1.3; color: var(--text); }
+.hl-nama { margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+
+/* modal detail prestasi */
+.hl-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--navy-deep) 78%, transparent);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 22px;
+}
+.hl-modal[hidden] { display: none !important; }
+.hl-modal-in {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  max-width: 860px;
+  width: 100%;
+  max-height: min(86dvh, 640px);
+  background: var(--surface);
+  border-radius: var(--r);
+  border-top: 4px solid var(--gold);
+  overflow: hidden;
+  box-shadow: 0 30px 70px -30px rgba(11, 24, 39, 0.7);
+}
+.hl-modal-foto { margin: 0; background: linear-gradient(135deg, var(--navy-deep), var(--navy) 62%, #2d6ccf); display: grid; place-items: center; min-height: 260px; }
+.hl-modal-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hl-modal-bd { padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.hl-modal-bd h3 { margin: 2px 0 0; font-size: 1.2rem; }
+.hl-nama { font-weight: 700; color: var(--navy); }
+.hl-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+.hl-credit { grid-column: 1 / -1; margin: 0; padding: 9px 24px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: #fff; background: linear-gradient(90deg, var(--navy-deep), var(--navy)); }
+.hl-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--navy-deep);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 16px -6px rgba(11, 24, 39, 0.5);
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+.hl-close:hover { background: var(--gold); transform: rotate(90deg); }
+.pill-cap { background: var(--gold); color: var(--navy-deep); }
+
+/* empty state galeri */
+.hl-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 54px 20px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--navy) 7%, var(--surface)), var(--surface));
+  border: 1.5px dashed color-mix(in srgb, var(--navy) 35%, var(--line));
+  border-radius: var(--r);
+}
+.hl-empty-ico { font-size: 3rem; display: block; margin-bottom: 8px; }
+.hl-empty h3 { margin: 0 0 6px; color: var(--text); }
+.hl-empty p { margin: 0 auto 16px; max-width: 46ch; color: var(--muted); font-size: 0.88rem; }
+
+/* dashboard admin galeri */
+.hl-admin { display: flex; flex-direction: column; gap: 16px; margin: 22px 0 40px; }
+.hl-tokbox, .hl-form { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--navy); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow-sm); }
+.hl-tokbox { border-left-color: var(--gold); }
+.hl-form { display: flex; flex-direction: column; gap: 12px; }
+.hl-form h3 { margin: 0 0 2px; }
+.hl-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hl-prev { max-height: 190px; width: fit-content; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.hl-msg { margin: 0; font-size: 0.82rem; font-weight: 700; color: var(--navy); min-height: 1.2em; }
+.hl-note { margin: 8px 0 0; font-size: 0.74rem; color: var(--muted); }
+.hl-listhead { margin: 8px 0 0; }
+.hl-admin-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+}
+.hl-admin-row img { width: 86px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; background: var(--navy); }
+.hl-thumb-fallback { width: 86px; height: 64px; display: grid; place-items: center; background: linear-gradient(135deg, var(--navy-deep), var(--navy)); border-radius: 8px; flex: none; }
+.hl-admin-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 0.84rem; }
+.hl-admin-info b { font-size: 0.94rem; }
+.hl-admin-info span { color: var(--muted); font-size: 0.78rem; }
+.hl-admin-row .acts { margin-left: auto; }
+.hl-admin-row .btn { flex: none; }
+@media (max-width: 700px) {
+  .hl-modal-in { grid-template-columns: 1fr; max-height: 92dvh; overflow-y: auto; }
+  .hl-modal-foto { min-height: 200px; }
+  .hl-form .row2 { grid-template-columns: 1fr; }
+  .hl-admin-row { flex-wrap: wrap; }
+  .hl-admin-row .acts { margin-left: 0; width: 100%; }
+}
