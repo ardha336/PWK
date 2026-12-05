@@ -515,7 +515,7 @@ function paintAdminList(): void {
       x.foto ? img(x.foto, "Foto " + x.lomba) : h("span", { class: "hl-thumb-fallback", "aria-hidden": "true" }, "🏆"),
       h("div", { class: "hl-admin-info" },
         h("b", {}, x.lomba), h("span", {}, x.nama + " \u00b7 " + x.capaian + " \u00b7 " + x.tahun),
-        h("span", {}, x.kat + (x.foto ? "" : " \u00b7 tanpa foto"))),
+        h("span", {}, x.kat + (x.foto ? "" : " \u00b7 tanpa foto") + (x.tayang === false ? " \u00b7 disembunyikan" : ""))),
       h("div", { class: "acts" }, bEdit, bDel));
   }));
 }
