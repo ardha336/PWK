@@ -922,11 +922,9 @@ function route(): void {
   if (!detail) view = isRoute(raw) ? raw : "beranda";
   vDetail.hidden = !detail;
   vBeranda.hidden = !!detail || view !== "beranda"; vArsip.hidden = !!detail || view !== "arsip";
-  vCat.hidden = !!detail || view === "beranda" || view === "arsip";
-  const vAdmin = document.getElementById("vAdmin");
-  if (vAdmin) vAdmin.hidden = view !== "admin";
-  const vHighlight = document.getElementById("vHighlight");
-  if (vHighlight) vHighlight.hidden = view !== "highlight";
+  vHighlight.hidden = !!detail || view !== "highlight";
+  vAdmin.hidden = !!detail || view !== "admin";
+  vCat.hidden = !!detail || view === "beranda" || view === "arsip" || view === "highlight" || view === "admin";
   ptitle.textContent = ROUTES[view][0]; pdesc.textContent = ROUTES[view][1];
   if (view === "cari") { eSem.value = sd.sem; eIpk.value = sd.ipk; eKerja.value = sd.kerja; }
   if (view === "admin") void ambilHighlightAdmin().then(() => paintAdminList());
