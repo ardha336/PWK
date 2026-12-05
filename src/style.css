@@ -1053,6 +1053,8 @@ footer .pill img { height: 22px; }
   font-size: 0.7rem;
   color: #aebdd0;
 }
+.fbot .fadmin { color: #aebdd0; text-decoration: underline; text-underline-offset: 3px; }
+.fbot .fadmin:hover { color: var(--gold); }
 @media (max-width: 700px) {
   .fgrid { grid-template-columns: 1fr; gap: 20px; }
   .fbot { justify-content: flex-start; }

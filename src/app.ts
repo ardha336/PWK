@@ -808,6 +808,7 @@ const footCp = h("div", { class: "fcp" },
     h("li", {}, h("a", { href: "https://www.instagram.com/" + CP.ig + "/", target: "_blank", rel: "noopener noreferrer" }, icon("ig"), h("span", {}, "@" + CP.ig)))));
 const footBot = h("div", { class: "fbot" },
   h("span", {}, "Data diperbarui " + fmtDate(UPDATED)),
+  h("a", { href: "#admin", class: "fadmin", "aria-label": "Dashboard admin galeri highlight" }, "Admin"),
   h("span", {}, "HMTI FT-UMB \u00b7 Divisi " + DIV));
 const foot = h("footer", {}, h("div", { class: "wrap" }, h("div", { class: "fgrid" }, footId, footCp), footBot));
 
