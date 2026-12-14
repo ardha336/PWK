@@ -281,6 +281,19 @@ h2 { font-size: 1.12rem; text-transform: uppercase; letter-spacing: 0.06em; }
   box-shadow: var(--shadow-sm);
 }
 .pill img { height: 30px; width: auto; display: block; }
+/* lambang prodi Teknik Industri: wordmark melebar, bukan tanda kotak */
+.pill.ti img { height: 44px; }
+.tilogo {
+  width: 62px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.tilogo img { width: 100%; height: 100%; object-fit: contain; }
 
 .kicker {
   margin: 34px 0 12px;
@@ -1018,6 +1031,7 @@ footer .wrap { position: relative; z-index: 1; }
 footer .badge { width: 46px; height: 46px; }
 footer .pill { padding: 5px 12px; }
 footer .pill img { height: 22px; }
+footer .pill.ti img { height: 28px; }
 
 /* Footer dua kolom: identitas divisi + contact person */
 .fgrid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 26px; align-items: start; }
@@ -1075,6 +1089,8 @@ footer .pill img { height: 22px; }
 @media (max-width: 700px) {
   .hero::after { display: none; }
   .brand .bw { display: none; }
+  .tilogo { width: 54px; height: 34px; }
+  .pill.ti img { height: 36px; }
   .nav-in { gap: 10px; height: 58px; }
   .links a { padding: 8px 10px; font-size: 0.66rem; letter-spacing: 0.06em; }
   .wrap { padding: 0 16px; }
