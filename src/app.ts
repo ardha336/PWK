@@ -30,7 +30,6 @@ interface Student { status: string; sem: string; ipk: string; kerja: string; bia
 interface Why { v: Verdict; t: string }
 
 const HM = "/IMG_4190.PNG";
-const UM = "/LOGO UMB_WARNA OPSI 2.png";
 const TI = "/umb-teknik-industri.png";
 // Nama resmi divisi. Semua tampilan memakai nama lengkap, bukan singkatan.
 const DIV = "Pengembangan Wawasan Keilmuan";
@@ -608,7 +607,7 @@ const sech = (t: string, p: string, to: Route, lt: string): HTMLElement => h("di
 const vBeranda = h("section", {},
   h("header", { class: "hero" }, h("div", { class: "gear", "aria-hidden": "true" }),
     h("div", { class: "wrap hero-in" },
-      h("div", { class: "brands" }, h("span", { class: "badge" }, img(HM, "Logo HMTI FT-UMB")), h("span", { class: "pill" }, img(UM, "Logo Universitas Mercu Buana")), h("span", { class: "pill ti" }, img(TI, "Logo Program Studi Teknik Industri UMB"))),
+      h("div", { class: "brands" }, h("span", { class: "badge" }, img(HM, "Logo HMTI FT-UMB")), h("span", { class: "pill ti" }, img(TI, "Logo Program Studi Teknik Industri UMB"))),
       h("p", { class: "kicker" }, "Divisi " + DIV),
       h("h1", {}, "Lomba dan beasiswa untuk ", h("em", {}, "insinyur industri"), " masa depan"),
       h("p", { class: "sub" }, "Satu tempat untuk mencari lomba kampus, nasional, internasional, dan beasiswa dalam maupun luar negeri. Khusus anggota Teknik Industri."),
@@ -798,7 +797,7 @@ const CP = {
   email: "ardhayya03@gmail.com",
 };
 const footId = h("div", { class: "fid" },
-  h("div", { class: "flogos" }, h("span", { class: "badge" }, img(HM, "Logo HMTI")), h("span", { class: "pill" }, img(UM, "Logo Universitas Mercu Buana")), h("span", { class: "pill ti" }, img(TI, "Logo Program Studi Teknik Industri UMB"))),
+  h("div", { class: "flogos" }, h("span", { class: "badge" }, img(HM, "Logo HMTI")), h("span", { class: "pill ti" }, img(TI, "Logo Program Studi Teknik Industri UMB"))),
   h("p", { class: "fdiv" }, "Divisi " + DIV),
   h("p", { class: "fnote" }, "HMTI Fakultas Teknik, Universitas Mercu Buana. Data hanya penunjuk awal; selalu cek situs resmi penyelenggara."));
 const footCp = h("div", { class: "fcp" },
